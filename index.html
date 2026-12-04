@@ -214,24 +214,20 @@
 
     // 유사도 계산: 장르(50%) + 연도(30%) + 글자수(10%) + 제목 겹침(10%)
     function calcSimilarity(guess, answer) {
-      // 1) 장르 점수 (50%)
       const gSet = new Set(guess.genres);
       const aSet = new Set(answer.genres);
       const inter = [...gSet].filter(x => aSet.has(x)).length;
       const union = new Set([...gSet, ...aSet]).size || 1;
       const genreScore = inter / union;
 
-      // 2) 연도 점수 (30%) - 최대 15년 차이까지 부드럽게 반영
       let yearScore = 0.5;
       if (guess.year && answer.year) {
         yearScore = Math.max(0, 1 - Math.abs(guess.year - answer.year) / 15);
       }
 
-      // 3) 글자수 점수 (10%)
       const lenDiff = Math.abs(guess.length - answer.length);
       const lenScore = Math.max(0, 1 - lenDiff / Math.max(answer.length, 5));
 
-      // 4) 제목 겹침 점수 (10%) - 공백·특수문자 제외 글자 일치율
       const clean = (s) => s.toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
       const gChars = new Set(clean(guess.title));
       const aChars = new Set(clean(answer.title));
@@ -242,6 +238,15 @@
       return Math.round(
         (genreScore * 0.5 + yearScore * 0.3 + lenScore * 0.1 + titleScore * 0.1) * 100
       );
+    }
+
+    // 현재 날짜, 입력 기록, 상태를 localStorage에 저장
+    function saveState(status) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        date: getTodayStr(),
+        guesses: [...guessedIds],
+        status: status
+      }));
     }
 
     function endGame() {
@@ -289,7 +294,7 @@
 
       if (isCorrect) {
         statusEl.classList.remove("gave-up");
-        statusEl.textContent = `정답입니다! 오늘의 애니는 「${target.title}」입니다.`;
+        statusEl.textContent = `정답입니다! ${guessedIds.size}번 만에 맞췄습니다! 오늘의 애니는 「${target.title}」입니다.`;
         endGame();
       }
     }
@@ -303,6 +308,7 @@
       }
       guessedIds.add(anime.id);
       renderGuess(anime);
+      saveState(solved ? "solved" : "playing");
       inputEl.value = "";
       autoListEl.style.display = "none";
     }
@@ -344,10 +350,26 @@
       animeData = await res.json();
       target = animeData[getDailyIndex(animeData.length)];
 
-      // 오늘 이미 포기했는지 확인
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (saved && saved.date === getTodayStr() && saved.status === "gaveUp") {
-        showGiveUpState();
+      // 오늘 저장된 기록 복원
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (saved && saved.date === getTodayStr()) {
+          if (Array.isArray(saved.guesses)) {
+            const animeById = new Map(animeData.map(a => [a.id, a]));
+            saved.guesses.forEach(id => {
+              const found = animeById.get(id);
+              if (found && !guessedIds.has(found.id)) {
+                guessedIds.add(found.id);
+                renderGuess(found);
+              }
+            });
+          }
+          if (saved.status === "gaveUp" && !solved) {
+            showGiveUpState();
+          }
+        }
+      } catch {
+        localStorage.removeItem(STORAGE_KEY);
       }
     }
 
@@ -376,10 +398,7 @@
       if (solved || !target) return;
       if (!confirm("정말 포기하고 오늘의 정답을 확인하시겠습니까?")) return;
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        date: getTodayStr(),
-        status: "gaveUp"
-      }));
+      saveState("gaveUp");
       showGiveUpState();
     });
 
