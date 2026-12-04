@@ -163,7 +163,7 @@
     <!-- 오른쪽: 입력한 애니 제목과 유사도 -->
     <div class="right-panel">
       <div class="row header">
-        <div>제목</div>
+        <div>제목 / 방영연도 · 장르</div>
         <div>유사도</div>
       </div>
       <div id="board"></div>
@@ -243,24 +243,33 @@
       endGame();
     }
 
-    // 오른쪽 보드에 제목과 유사도만 렌더링
+    // 오른쪽 보드에 제목, 방영연도, 장르, 유사도 렌더링
     function renderGuess(guess) {
       const isCorrect = guess.id === target.id;
       const sim = isCorrect ? 100 : calcSimilarity(guess, target);
       const simClass = isCorrect ? "green" : sim >= 60 ? "yellow" : "gray";
+      const yearText = guess.year ? `${guess.year}년` : "연도 미상";
 
       const row = document.createElement("div");
       row.className = "row";
       row.innerHTML = `
-        <div class="cell ${isCorrect ? "green" : ""}">${escapeHtml(guess.title)}</div>
+        <div class="cell ${isCorrect ? "green" : ""}">
+          <div class="anime-title">${escapeHtml(guess.title)}</div>
+          <div class="anime-meta">방영연도: ${yearText}</div>
+          <div class="anime-meta">장르: ${escapeHtml(guess.genres.join(", "))}</div>
+        </div>
         <div class="cell sim ${simClass}">${sim}%</div>
       `;
+
+      const titleEl = row.querySelector(".anime-title");
+      attachHoverPreview(titleEl, guess);
       boardEl.prepend(row);
 
       if (isCorrect) {
         statusEl.classList.remove("gave-up");
         statusEl.textContent = `정답입니다! 오늘의 애니는 「${target.title}」입니다.`;
         endGame();
+        appendAnswerPoster(target);
       }
     }
 
