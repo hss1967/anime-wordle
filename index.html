@@ -220,6 +220,14 @@
       inputEl.disabled = true;
       autoListEl.style.display = "none";
     }
+    
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
     // 오른쪽 보드에 제목과 유사도만 렌더링
     function renderGuess(guess) {
@@ -230,7 +238,7 @@
       const row = document.createElement("div");
       row.className = "row";
       row.innerHTML = `
-        <div class="cell ${isCorrect ? "green" : ""}">${guess.title}</div>
+        <div class="cell ${isCorrect ? "green" : ""}">${escapeHtml(guess.title)}</div>
         <div class="cell sim ${simClass}">${sim}%</div>
       `;
       boardEl.prepend(row);
@@ -320,7 +328,7 @@
 
       const yearText = target.year ? `${target.year}년` : "연도 미상";
       statusEl.classList.add("gave-up");
-      statusEl.innerHTML = `포기했습니다. 오늘의 정답은 <strong>「${target.title}」</strong>입니다.<br><span style="font-size:13px; color:#d1d5db; font-weight:normal;">장르: ${target.genres.join(", ")} · ${target.length}자 · ${yearText}</span>`;
+      statusEl.innerHTML = `포기했습니다. 오늘의 정답은 <strong>「${escapeHtml(target.title)}」</strong>입니다.<br><span style="font-size:13px; color:#d1d5db; font-weight:normal;">장르: ${escapeHtml(target.genres.join(", "))} · ${target.length}자 · ${yearText}</span>`;
       endGame();
     });
 
