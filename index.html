@@ -171,6 +171,8 @@
   </div>
 
   <script>
+    const STORAGE_KEY = "anime_wordle_state";
+
     let animeData = [];
     let target = null;
     let solved = false;
@@ -183,10 +185,15 @@
     const boardEl = document.getElementById("board");
     const statusEl = document.getElementById("status");
 
+    // KST 기준 오늘 날짜 문자열 (YYYY-MM-DD)
+    function getTodayStr() {
+      const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      return kstNow.toISOString().slice(0, 10);
+    }
+
     // KST 기준 오늘 날짜로 매일 동일한 정답 인덱스 생성
     function getDailyIndex(length) {
-      const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
-      const dateStr = kstNow.toISOString().slice(0, 10);
+      const dateStr = getTodayStr();
       let hash = 0;
       for (let i = 0; i < dateStr.length; i++) {
         hash = (hash * 31 + dateStr.charCodeAt(i)) >>> 0;
@@ -220,13 +227,20 @@
       inputEl.disabled = true;
       autoListEl.style.display = "none";
     }
-    
+
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function showGiveUpState() {
+      const yearText = target.year ? `${target.year}년` : "연도 미상";
+      statusEl.classList.add("gave-up");
+      statusEl.innerHTML = `포기했습니다. 오늘의 정답은 <strong>「${escapeHtml(target.title)}」</strong>입니다.<br><span style="font-size:13px; color:#d1d5db; font-weight:normal;">장르: ${escapeHtml(target.genres.join(", "))} · ${target.length}자 · ${yearText}</span>`;
+      endGame();
     }
 
     // 오른쪽 보드에 제목과 유사도만 렌더링
@@ -299,6 +313,12 @@
       const res = await fetch("./data/anime.json");
       animeData = await res.json();
       target = animeData[getDailyIndex(animeData.length)];
+
+      // 오늘 이미 포기했는지 확인
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved && saved.date === getTodayStr() && saved.status === "gaveUp") {
+        showGiveUpState();
+      }
     }
 
     inputEl.addEventListener("input", (e) => {
@@ -326,10 +346,11 @@
       if (solved || !target) return;
       if (!confirm("정말 포기하고 오늘의 정답을 확인하시겠습니까?")) return;
 
-      const yearText = target.year ? `${target.year}년` : "연도 미상";
-      statusEl.classList.add("gave-up");
-      statusEl.innerHTML = `포기했습니다. 오늘의 정답은 <strong>「${escapeHtml(target.title)}」</strong>입니다.<br><span style="font-size:13px; color:#d1d5db; font-weight:normal;">장르: ${escapeHtml(target.genres.join(", "))} · ${target.length}자 · ${yearText}</span>`;
-      endGame();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        date: getTodayStr(),
+        status: "gaveUp"
+      }));
+      showGiveUpState();
     });
 
     init();
