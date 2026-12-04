@@ -212,23 +212,36 @@
       return hash % length;
     }
 
-    // 유사도 계산: 장르(50%) + 글자수(30%) + 연도(20%)
+    // 유사도 계산: 장르(50%) + 연도(30%) + 글자수(10%) + 제목 겹침(10%)
     function calcSimilarity(guess, answer) {
+      // 1) 장르 점수 (50%)
       const gSet = new Set(guess.genres);
       const aSet = new Set(answer.genres);
       const inter = [...gSet].filter(x => aSet.has(x)).length;
       const union = new Set([...gSet, ...aSet]).size || 1;
       const genreScore = inter / union;
 
+      // 2) 연도 점수 (30%) - 최대 15년 차이까지 부드럽게 반영
+      let yearScore = 0.5;
+      if (guess.year && answer.year) {
+        yearScore = Math.max(0, 1 - Math.abs(guess.year - answer.year) / 15);
+      }
+
+      // 3) 글자수 점수 (10%)
       const lenDiff = Math.abs(guess.length - answer.length);
       const lenScore = Math.max(0, 1 - lenDiff / Math.max(answer.length, 5));
 
-      let yearScore = 0.5;
-      if (guess.year && answer.year) {
-        yearScore = Math.max(0, 1 - Math.abs(guess.year - answer.year) / 10);
-      }
+      // 4) 제목 겹침 점수 (10%) - 공백·특수문자 제외 글자 일치율
+      const clean = (s) => s.toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
+      const gChars = new Set(clean(guess.title));
+      const aChars = new Set(clean(answer.title));
+      const charInter = [...gChars].filter(c => aChars.has(c)).length;
+      const charUnion = new Set([...gChars, ...aChars]).size || 1;
+      const titleScore = charInter / charUnion;
 
-      return Math.round((genreScore * 0.5 + lenScore * 0.3 + yearScore * 0.2) * 100);
+      return Math.round(
+        (genreScore * 0.5 + yearScore * 0.3 + lenScore * 0.1 + titleScore * 0.1) * 100
+      );
     }
 
     function endGame() {
