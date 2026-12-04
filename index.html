@@ -22,6 +22,10 @@
       margin-bottom: 20px;
       font-weight: bold;
       color: #86efac;
+      line-height: 1.5;
+    }
+    #status.gave-up {
+      color: #fca5a5;
     }
 
     /* 좌우 2단 레이아웃 */
@@ -56,7 +60,7 @@
     }
     input:focus { border-color: #538d4e; }
     button {
-      padding: 12px 20px;
+      padding: 12px 16px;
       border-radius: 8px;
       border: none;
       background: #538d4e;
@@ -64,6 +68,12 @@
       font-weight: bold;
       cursor: pointer;
       white-space: nowrap;
+    }
+    button.give-up {
+      background: #b91c1c;
+    }
+    button.give-up:hover:not(:disabled) {
+      background: #dc2626;
     }
     button:disabled { background: #3a3a3c; cursor: not-allowed; }
 
@@ -145,6 +155,7 @@
       <div class="search-box">
         <input id="guessInput" placeholder="애니메이션 제목을 입력하세요..." autocomplete="off" />
         <button id="submitBtn">추측</button>
+        <button id="giveUpBtn" class="give-up">포기</button>
       </div>
       <div id="autocompleteList" class="autocomplete-list"></div>
     </div>
@@ -167,6 +178,7 @@
 
     const inputEl = document.getElementById("guessInput");
     const submitBtn = document.getElementById("submitBtn");
+    const giveUpBtn = document.getElementById("giveUpBtn");
     const autoListEl = document.getElementById("autocompleteList");
     const boardEl = document.getElementById("board");
     const statusEl = document.getElementById("status");
@@ -201,6 +213,14 @@
       return Math.round((genreScore * 0.5 + lenScore * 0.3 + yearScore * 0.2) * 100);
     }
 
+    function endGame() {
+      solved = true;
+      submitBtn.disabled = true;
+      giveUpBtn.disabled = true;
+      inputEl.disabled = true;
+      autoListEl.style.display = "none";
+    }
+
     // 오른쪽 보드에 제목과 유사도만 렌더링
     function renderGuess(guess) {
       const isCorrect = guess.id === target.id;
@@ -216,11 +236,9 @@
       boardEl.prepend(row);
 
       if (isCorrect) {
-        solved = true;
+        statusEl.classList.remove("gave-up");
         statusEl.textContent = `정답입니다! 오늘의 애니는 「${target.title}」입니다.`;
-        submitBtn.disabled = true;
-        inputEl.disabled = true;
-        autoListEl.style.display = "none";
+        endGame();
       }
     }
 
@@ -294,6 +312,16 @@
         return;
       }
       submitGuess(found);
+    });
+
+    giveUpBtn.addEventListener("click", () => {
+      if (solved || !target) return;
+      if (!confirm("정말 포기하고 오늘의 정답을 확인하시겠습니까?")) return;
+
+      const yearText = target.year ? `${target.year}년` : "연도 미상";
+      statusEl.classList.add("gave-up");
+      statusEl.innerHTML = `포기했습니다. 오늘의 정답은 <strong>「${target.title}」</strong>입니다.<br><span style="font-size:13px; color:#d1d5db; font-weight:normal;">장르: ${target.genres.join(", ")} · ${target.length}자 · ${yearText}</span>`;
+      endGame();
     });
 
     init();
