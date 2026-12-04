@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>애니들 (Anime-dle)</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #121213; color: #fff; max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+    h1 { text-align: center; margin-bottom: 6px; }
+    .sub { text-align: center; color: #9ca3af; font-size: 14px; margin-bottom: 24px; }
+    .search-box { display: flex; gap: 8px; margin-bottom: 20px; }
+    input { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #3a3a3c; background: #1e1e20; color: #fff; font-size: 15px; }
+    button { padding: 12px 20px; border-radius: 8px; border: none; background: #538d4e; color: #fff; font-weight: bold; cursor: pointer; }
+    button:disabled { background: #3a3a3c; cursor: not-allowed; }
+    .row { display: grid; grid-template-columns: 2fr 1fr 2fr 1fr 1fr; gap: 8px; margin-bottom: 8px; text-align: center; align-items: center; }
+    .header { font-size: 12px; color: #9ca3af; font-weight: bold; }
+    .cell { padding: 10px 6px; border-radius: 6px; font-size: 13px; background: #272729; word-break: keep-all; }
+    .green { background: #538d4e; }
+    .yellow { background: #b59f3b; }
+    .gray { background: #3a3a3c; }
+    #status { text-align: center; margin: 16px 0; font-weight: bold; color: #86efac; }
+  </style>
+</head>
+<body>
+  <h1>애니들 (Anime-dle)</h1>
+  <div class="sub">매일 바뀌는 오늘의 애니메이션을 유사도로 추리해 보세요!</div>
+
+  <div class="search-box">
+    <input id="guessInput" list="animeList" placeholder="애니메이션 제목을 입력하세요..." autocomplete="off" />
+    <datalist id="animeList"></datalist>
+    <button id="submitBtn">추측</button>
+  </div>
+
+  <div id="status"></div>
+
+  <div class="row header">
+    <div>제목</div><div>글자수</div><div>장르</div><div>방영연도</div><div>유사도</div>
+  </div>
+  <div id="board"></div>
+
+  <script>
+    let animeData = [];
+    let target = null;
+    let solved = false;
+    const guessedIds = new Set();
+
+    // KST 기준 오늘 날짜로 매일 동일한 정답 인덱스 생성
+    function getDailyIndex(length) {
+      const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      const dateStr = kstNow.toISOString().slice(0, 10); // YYYY-MM-DD
+      let hash = 0;
+      for (let i = 0; i < dateStr.length; i++) {
+        hash = (hash * 31 + dateStr.charCodeAt(i)) >>> 0;
+      }
+      return hash % length;
+    }
+
+    // 유사도 계산: 장르(50%) + 글자수(30%) + 연도(20%)
+    function calcSimilarity(guess, answer) {
+      const gSet = new Set(guess.genres);
+      const aSet = new Set(answer.genres);
+      const inter = [...gSet].filter(x => aSet.has(x)).length;
+      const union = new Set([...gSet, ...aSet]).size || 1;
+      const genreScore = inter / union;
+
+      const lenDiff = Math.abs(guess.length - answer.length);
+      const lenScore = Math.max(0, 1 - lenDiff / Math.max(answer.length, 5));
+
+      let yearScore = 0.5;
+      if (guess.year && answer.year) {
+        yearScore = Math.max(0, 1 - Math.abs(guess.year - answer.year) / 10);
+      }
+
+      return Math.round((genreScore * 0.5 + lenScore * 0.3 + yearScore * 0.2) * 100);
+    }
+
+    function renderGuess(guess) {
+      const sim = guess.id === target.id ? 100 : calcSimilarity(guess, target);
+
+      // 1) 글자수 비교
+      let lenClass = "gray", lenArrow = "";
+      if (guess.length === target.length) lenClass = "green";
+      else {
+        if (Math.abs(guess.length - target.length) <= 2) lenClass = "yellow";
+        lenArrow = guess.length < target.length ? " ⬆️" : " ⬇️";
+      }
+
+      // 2) 장르 비교
+      const inter = guess.genres.filter(g => target.genres.includes(g));
+      let genreClass = "gray";
+      if (inter.length === target.genres.length && guess.genres.length === target.genres.length) {
+        genreClass = "green";
+      } else if (inter.length > 0) {
+        genreClass = "yellow";
+      }
+
+      // 3) 연도 비교
+      let yearClass = "gray", yearArrow = "";
+      if (guess.year && target.year) {
+        if (guess.year === target.year) yearClass = "green";
+        else {
+          if (Math.abs(guess.year - target.year) <= 2) yearClass = "yellow";
+          yearArrow = guess.year < target.year ? " ⬆️" : " ⬇️";
+        }
+      }
+
+      const simClass = sim === 100 ? "green" : sim >= 60 ? "yellow" : "gray";
+
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `
+        <div class="cell ${guess.id === target.id ? "green" : ""}">${guess.title}</div>
+        <div class="cell ${lenClass}">${guess.length}자${lenArrow}</div>
+        <div class="cell ${genreClass}">${guess.genres.join(", ")}</div>
+        <div class="cell ${yearClass}">${guess.year ?? "-"}${yearArrow}</div>
+        <div class="cell ${simClass}">${sim}%</div>
+      `;
+      document.getElementById("board").prepend(row);
+
+      if (guess.id === target.id) {
+        solved = true;
+        document.getElementById("status").textContent = `정답입니다! 오늘의 애니는 「${target.title}」입니다.`;
+        document.getElementById("submitBtn").disabled = true;
+      }
+    }
+
+    async function init() {
+      const res = await fetch("./data/anime.json");
+      animeData = await res.json();
+      target = animeData[getDailyIndex(animeData.length)];
+
+      const datalist = document.getElementById("animeList");
+      animeData.forEach(a => {
+        const opt = document.createElement("option");
+        opt.value = a.title;
+        datalist.appendChild(opt);
+      });
+    }
+
+    document.getElementById("submitBtn").addEventListener("click", () => {
+      if (solved) return;
+      const input = document.getElementById("guessInput");
+      const found = animeData.find(a => a.title === input.value.trim());
+      if (!found) return alert("목록에 있는 애니메이션 제목을 선택해 주세요.");
+      if (guessedIds.has(found.id)) return alert("이미 입력한 애니메이션입니다.");
+
+      guessedIds.add(found.id);
+      renderGuess(found);
+      input.value = "";
+    });
+
+    init();
+  </script>
+</body>
+</html>
