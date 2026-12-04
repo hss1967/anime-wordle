@@ -104,7 +104,7 @@
       text-align: center;
     }
 
-    /* 오른쪽: 입력 기록 (제목 + 유사도) */
+    /* 오른쪽: 입력 기록 (제목 + 방영연도/장르 + 유사도) */
     .right-panel {
       background: #18181a;
       border: 1px solid #2c2c2e;
@@ -117,7 +117,7 @@
       grid-template-columns: 1fr 90px;
       gap: 8px;
       margin-bottom: 8px;
-      align-items: center;
+      align-items: stretch;
     }
     .header {
       font-size: 12px;
@@ -135,8 +135,19 @@
       background: #272729;
       word-break: keep-all;
     }
+    .anime-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .anime-meta {
+      font-size: 12px;
+      color: #d1d5db;
+      line-height: 1.4;
+    }
     .cell.sim {
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       font-weight: bold;
     }
     .green { background: #538d4e; }
@@ -160,7 +171,7 @@
       <div id="autocompleteList" class="autocomplete-list"></div>
     </div>
 
-    <!-- 오른쪽: 입력한 애니 제목과 유사도 -->
+    <!-- 오른쪽: 입력한 애니 제목, 방영연도/장르, 유사도 -->
     <div class="right-panel">
       <div class="row header">
         <div>제목 / 방영연도 · 장르</div>
@@ -261,15 +272,12 @@
         <div class="cell sim ${simClass}">${sim}%</div>
       `;
 
-      const titleEl = row.querySelector(".anime-title");
-      attachHoverPreview(titleEl, guess);
       boardEl.prepend(row);
 
       if (isCorrect) {
         statusEl.classList.remove("gave-up");
         statusEl.textContent = `정답입니다! 오늘의 애니는 「${target.title}」입니다.`;
         endGame();
-        appendAnswerPoster(target);
       }
     }
 
