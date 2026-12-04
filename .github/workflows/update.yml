@@ -2,8 +2,8 @@ name: Update Anissia Data
 
 on:
   schedule:
-    - cron: '0 21 * * *' # UTC 21:00 = KST 06:00
-  workflow_dispatch:      # 수동 실행 버튼 활성화
+    - cron: '0 21 * * 0' # 매주 일요일 UTC 21:00 = 매주 월요일 KST 06:00
+  workflow_dispatch:      # 수동 실행 버튼 유지
 
 permissions:
   contents: write
