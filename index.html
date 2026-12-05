@@ -212,6 +212,7 @@
       return hash % length;
     }
 
+    // 바꿔볼 유사도: 장르(60%) + 연도(25%) + 글자수 (5%) + 제목겹침(10%)
     // 유사도 계산: 장르(50%) + 연도(30%) + 글자수(10%) + 제목 겹침(10%)
     function calcSimilarity(guess, answer) {
       const gSet = new Set(guess.genres);
