@@ -1,6 +1,3 @@
-기존 `README.md`의 형식을 유지하면서 `scripts/parse_namuwiki.py`와 `data/anime.json` 관련 설명을 반영해 수정한 내용입니다.
-
-```markdown
 # Anime Wordle
 
 애니메이션 정보를 바탕으로 정답을 맞히는 웹 기반 Wordle 게임입니다.
